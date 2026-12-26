@@ -118,6 +118,4 @@ script = ExtResource("crt")
 offset_left = 4.0
 offset_top = 2.0
 theme_override_font_sizes/font_size = 8
-text = "WASD + MOUSE, Q/E DOWN/UP, ESC
-1 WARPING 2 WOBBLE 3 DITHER 4 SORTING 5 SPLITTING
-6 TELEVISION 7 CABLE"
+theme_override_constants/line_spacing = 0

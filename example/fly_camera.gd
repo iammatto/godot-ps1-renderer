@@ -3,9 +3,16 @@ extends Camera3D
 ## 6 switches the television off and on, and 7 changes how the console is plugged in.
 
 const SWITCHES: Array[StringName] = [&"affine_textures", &"integer_vertices", &"dither", &"polygon_sorting", &"split_near"]
+const NAMES: Array[String] = ["WARPING", "WOBBLE", "DITHER", "SORTING", "SPLITTING"]
+const CABLES: Array[String] = ["RGB", "S-VIDEO", "COMPOSITE"] # in the order of PS1Crt.Cable
 
 @onready var stage: PS1Stage = $"../PS1Stage"
 @onready var crt: PS1Crt = $"../PS1Crt"
+@onready var help: Label = $"../Help"
+
+
+func _ready() -> void:
+	_show_state()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -24,6 +31,20 @@ func _unhandled_input(event: InputEvent) -> void:
 			crt.enabled = not crt.enabled
 		elif event.keycode == KEY_7:
 			crt.cable = (crt.cable + 1) % PS1Crt.Cable.size() as PS1Crt.Cable
+		_show_state()
+
+
+func _show_state() -> void:
+	var lines: Array[String] = ["WASD + MOUSE, Q/E DOWN/UP, ESC"]
+	for i in SWITCHES.size():
+		lines.append("%d %s: %s" % [i + 1, NAMES[i], _on_off(stage.get(SWITCHES[i]))])
+	lines.append("6 TELEVISION: " + _on_off(crt.enabled))
+	lines.append("7 CABLE: " + CABLES[crt.cable])
+	help.text = "\n".join(lines)
+
+
+func _on_off(on: bool) -> String:
+	return "ON" if on else "OFF"
 
 
 func _process(delta: float) -> void:
