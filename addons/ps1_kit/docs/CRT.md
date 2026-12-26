@@ -5,8 +5,7 @@ says what is simulated, where each number comes from, and which numbers are esti
 
 ![The console's pixels, the default television, and a sharp studio monitor](images/crt-closeup.png)
 
-*Left: the console's pixels. Middle: the default. Right: `spot_size` 0.25 and `spot_growth`
-0.2, like a studio monitor.*
+*Left: the console's pixels. Middle: the `HOME` model. Right: the `PROFESSIONAL` model.*
 
 ## Why there are no dark lines
 
@@ -16,9 +15,25 @@ sample of each line, and the lines show only if the spots are too small to meet.
 - On a consumer set they met. With the default beam, light varies between lines by 0% on
   white, about 1.5% on mid grey and 3.5% on dark grey: one step of an 8-bit display at most.
 - The black gaps people remember come mostly from studio and computer monitors, which have
-  a much finer beam. Lower `spot_size` below 0.35 to get them.
+  a much finer beam. Choose the `PROFESSIONAL` model to get them.
 - Distance hides the rest. On a 20-inch set the lines are 1.3 mm apart. From 2.5 m that is
   34 lines per degree, near the limit of the eye.
+
+## The professional model
+
+It follows Sony's PVM-20M4U, a studio monitor rated at 800 lines of resolution with a 0.31 mm
+aperture grille. If 800 lines means that stripes this fine still show 10% contrast, the beam's
+width (sigma) is 0.2 of the 240-line spacing. The same sum gives 365 lines for the home set's
+0.45, an ordinary figure for a television.
+
+- Dark gaps show between the lines, deepest in dark areas. They are clear in a
+  window 960 pixels high, softer at 720, and gone by 530, where they would only make moire.
+- The middle of a line is brighter than the average. A modern display cannot go above its own
+  white, so full white comes out about 11% dimmer. Mid and dark tones keep their brightness.
+- The grille is very fine: it starts to show in a picture about 2600 pixels wide, and needs
+  twice that for full strength.
+- Glare is the same as at home: the measurements were made on a color monitor. The composite
+  decoder is also the same, though a studio monitor's would be better.
 
 ## Why colors do not bloom equally
 
@@ -83,10 +98,11 @@ read, so check the source before relying on a figure for something else.
 | 53.693175 MHz clock, 3412.5 clocks per line, 263 lines | psx-spx, [corrected timings](https://github.com/psx-spx/psx-spx.github.io/pull/137) |
 | Phosphor colors (SMPTE-C) | [Early Television Museum](https://earlytelevision.org/Deksnis/ntsc_vs_p22.html) |
 | Phosphor afterglow of 0.25 to 0.95% at 8 ms | US 5,825,124, as quoted in [this pull request](https://github.com/rzumer/hacchi/pull/69) |
+| 800 lines, 0.31 mm grille, SMPTE-C phosphors | Sony PVM-20M4U at [CRT Database](https://crtdatabase.com/crts/sony/sony-pvm-20m4u) |
 | Television pitch about 0.5 to 1 mm | [Monitor Dot Pitch](https://lowendmac.com/?p=43893) |
 
 **Estimates**, chosen to be plausible because no source was found: the spot's absolute size
-and how much it grows, the strength of blue's saturation, how far mask electrons travel, the
+and how much it grows in either model, the strength of blue's saturation, how far mask electrons travel, the
 glass's 12 mm thickness and tint, the 1% breathing, the stripe width, and the 0.6 MHz color
 filter. Gamma is the usual 2.4.
 
@@ -103,6 +119,10 @@ It has not been compared with a real television.
 ## Limits
 
 - Only one `PS1Crt` can be on, and it draws on the main window only.
+- The television always gets as many lines as the console's picture has. At native resolution
+  the finer picture is averaged down to them.
+- A 16:9 picture has 426 pixels of the usual length on each line. The signal is made up to
+  match, because on a real 240-line signal they would leave no time for the beam to return.
 - It is meant for about 240 lines. A 480-line picture works, but is drawn as progressive.
 - `curvature` bends the picture but not the mouse. Set it to 0 if you have small buttons.
 - `get_viewport().get_texture()` still returns the console's own picture. Use

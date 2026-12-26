@@ -18,8 +18,8 @@ float filter_width(float mhz) {
 void fragment() {
 	ivec2 size = textureSize(cable_signal, 0);
 	int line = int(UV.y * float(size.y));
-	float here = UV.x * LINE_CLOCKS;
-	float step_clocks = LINE_CLOCKS / float(size.x);
+	float here = UV.x * line_clocks;
+	float step_clocks = line_clocks / float(size.x);
 	int first = int(floor(here / step_clocks + 0.5)) - REACH;
 
 	float luma_width = filter_width(cable == CABLE_RGB ? 6.0 : (cable == CABLE_SVIDEO ? 5.0 : 4.2));

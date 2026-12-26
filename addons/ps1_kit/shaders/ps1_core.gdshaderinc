@@ -25,7 +25,9 @@
 uniform sampler2D prims : filter_nearest, repeat_disable; // RGBA32F, 6 texels per primitive
 uniform sampler2D vram : filter_nearest, repeat_disable;  // 1024x512 halfwords, RG8 = low/high byte
 
-uniform ivec2 screen_size = ivec2(320, 240); // must equal the viewport size
+// The console's picture.  The viewport is normally this size.  If it is larger, vertices
+// still land on this grid but the polygons are filled in at the finer resolution.
+uniform ivec2 screen_size = ivec2(320, 240);
 uniform int gte_h = 208;            // projection plane distance, in pixels
 uniform int gte_dqa = 0;            // depth cue slope   (1.7.8)
 uniform int gte_dqb = 0;            // depth cue offset  (1.7.24)
@@ -58,9 +60,10 @@ varying flat ivec3 dda_g;
 varying flat ivec3 dda_b;
 varying flat ivec4 tex_attr;        // window word, texpage, clut, flags
 varying vec2 pixel;
-// Only for the comparison switches:
+// Only for the comparison switches and finer viewports:
 varying vec4 soft_uv;               // affine uv, u/z, v/z
 varying vec4 soft_col;              // rgb, 1/z
+varying flat ivec4 uv_range;        // lowest and highest texel of the triangle
 
 // ---------------------------------------------------------------- GTE
 
@@ -358,6 +361,7 @@ void vertex() {
 	if (!alive) {
 		POSITION = vec4(2.0, 2.0, 0.0, 1.0); // whole triangle collapses to a point
 		pixel = vec2(0.0);
+		uv_range = ivec4(0);
 		dda_u = ivec3(0);
 		dda_v = ivec3(0);
 		dda_r = ivec3(0);
@@ -378,6 +382,10 @@ void vertex() {
 		dda_r = dda_setup(cr, x, y, det, core);
 		dda_g = dda_setup(cg, x, y, det, core);
 		dda_b = dda_setup(cb, x, y, det, core);
+
+		ivec2 low = ivec2(min(u.x, min(u.y, u.z)), min(v.x, min(v.y, v.z)));
+		ivec2 high = ivec2(max(u.x, max(u.y, u.z)), max(v.x, max(v.y, v.z)));
+		uv_range = ivec4(low, max(low, high - 1));
 
 		float inv_z = 1.0 / float(me.z);
 		vec2 s = vec2(ivec2(x[corner], y[corner]));
@@ -405,17 +413,21 @@ void vertex() {
 	}
 }
 
-// Returns 5-bit colour.
-ivec3 gpu_shade() {
+// Returns 5-bit colour.  `fine`: the viewport has more pixels than the console did.
+ivec3 gpu_shade(bool fine, ivec2 frag) {
 	ivec2 at = ivec2(floor(pixel + 0.5));
 	ivec2 uv;
 	ivec3 col;
-	if (hw_affine && hw_snap) {
+	if (hw_affine && hw_snap && !fine) {
 		uv = ivec2(dda_eval(dda_u, at), dda_eval(dda_v, at));
 		col = ivec3(dda_eval(dda_r, at), dda_eval(dda_g, at), dda_eval(dda_b, at));
 	} else {
 		uv = ivec2(floor(hw_affine ? soft_uv.xy : soft_uv.zw / soft_col.w)) & ivec2(255);
 		col = ivec3(clamp(soft_col.rgb, vec3(0.0), vec3(255.0)));
+		if (fine) { // pixels right on an edge must not read the texel beyond it
+			uv = clamp(ivec2(floor(hw_affine ? soft_uv.xy : soft_uv.zw / soft_col.w)), uv_range.xy, uv_range.zw);
+			at = frag;
+		}
 	}
 	if ((tex_attr.w & F_FLAT) == 0) {
 		int texel = gpu_texel(uv, tex_attr.x, tex_attr.y, tex_attr.z);
@@ -432,7 +444,8 @@ ivec3 gpu_shade() {
 }
 
 void fragment() {
-	ivec3 c = gpu_shade();
+	bool fine = abs(VIEWPORT_SIZE.y - float(screen_size.y)) > 0.5;
+	ivec3 c = gpu_shade(fine, ivec2(FRAGCOORD.xy));
 	vec3 rgb = (vec3((c << ivec3(3)) | (c >> ivec3(2))) ) / 255.0;
 	ALBEDO = OUTPUT_IS_SRGB ? cancel_engine_curve(rgb) : to_linear(rgb);
 }

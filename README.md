@@ -18,8 +18,8 @@ It works on ordinary Godot scenes and Blender models, with no code needed.
 - **[Guide: making PS1-style models and places](addons/ps1_kit/docs/GUIDE.md)**
 
 **Try it:** open the `example` folder in Godot and press Play. Fly with WASD and the
-mouse, and press 1 to 5 to switch each effect off and on. Press 6 for the television and 7 to
-change its cable.
+mouse, and press 1 to 5 to switch each effect off and on. Keys 6 to 9
+change the television, its cable, the shape of the picture and its resolution.
 
 If Godot says it cannot find `PS1Stage`, see
 [the example's link to the add-on](#the-examples-link-to-the-add-on).
@@ -108,6 +108,20 @@ symbolic link to the `addons` folder next to it.
   `addons`, because they are the same files.
 
 This only concerns the example. Your own project gets a normal copy of `addons/ps1_kit`.
+
+### Widescreen and native resolution
+
+| For | Change |
+|---|---|
+| 16:9 | Viewport Width `426`, and `screen` on the PS1Stage to `426x240`. Pixels stay square and the same size, and you see more at the sides |
+| Native resolution | Stretch Mode `canvas_items`. Polygons are filled in at the window's resolution |
+
+Native resolution keeps the distortions: corners still land on the 240-line grid, so shapes
+wobble as before. Turn off `integer_vertices` if you want them steady. The dither shrinks with
+the pixels until it is hard to see. Neither is something the console could do.
+
+Both can be changed while the game runs. See `_set_picture()` in
+[`example/fly_camera.gd`](example/fly_camera.gd).
 
 ## Use it without code
 
@@ -205,7 +219,8 @@ PlayStation's own picture stays exact, and turning `enabled` off gives it back.
 It is not a blur with dark lines on top. It follows the signal down the cable and the beam
 onto the phosphor:
 
-- **No dark lines.** The beam of a home set was wide enough for its lines to merge.
+- **No dark lines on a home set.** Its beam was wide enough for the lines to merge. Only the
+  `PROFESSIONAL` model shows them.
 - **Uneven bloom.** Each color's beam widens with its own current, red the most, and stray
   electrons leave a haze without color.
 - **Real composite video**, built from the console's clocks. It smears color and blends the
@@ -213,12 +228,15 @@ onto the phosphor:
 
 | Setting | Meaning |
 |---|---|
+| `model` | `HOME`, or `PROFESSIONAL`: a studio monitor with dark gaps between the lines. It ignores the beam, tube and `curvature` settings |
 | `cable` | `COMPOSITE` (as sold), `S_VIDEO`, or `RGB` (sharpest) |
-| `spot_size`, `spot_growth` | Beam width in the dark, and how much brightness adds. Below 0.35, `spot_size` shows dark gaps like a studio monitor |
+| `spot_size`, `spot_growth` | Beam width in the dark, and how much brightness adds. |
 | `blue_saturation`, `breathing` | Blue falling behind when bright; the picture swelling on bright frames |
 | `glare`, `curvature`, `corner` | The glass. `glare` 1 is the measured amount |
 | `tube_inches`, `mask`, `mask_pitch`, `mask_strength` | The colored stripes. They only show in large windows |
 | `white` | `D65`, or the bluer `D93` of Japanese sets |
+
+At native resolution the television still gets 240 lines, as it must, but they are smoother.
 
 Sources, estimates and what was left out: **[docs/CRT.md](addons/ps1_kit/docs/CRT.md)**.
 
@@ -237,7 +255,7 @@ Sources, estimates and what was left out: **[docs/CRT.md](addons/ps1_kit/docs/CR
   against PS1 polygons, which write their own ordering-table depth.
 - Texture memory is the console's 1 MB, less two frame buffers: 352 textures of
   64x64, or 88 of 128x128. `stage.buffer.vram.used()` tells you how full it is.
-- One picture size at a time: the shader always fills the viewport at `screen`.
+- One picture shape at a time: the shader always fills the viewport with `screen`.
 
 ## If something looks wrong
 

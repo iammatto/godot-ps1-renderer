@@ -1,9 +1,9 @@
 // Shared by the CRT passes.  Every number that came from a source, and every one that
 // is only an estimate, is listed in docs/CRT.md.
 
-// The console's video clock is 15 times the NTSC colour subcarrier, and a picture of
-// any width is 2560 clocks across (320 pixels x 8 clocks).
-const float LINE_CLOCKS = 2560.0;
+// The console's video clock is 15 times the NTSC colour subcarrier.  A 4:3 picture is 2560
+// clocks across (320 pixels x 8 clocks); a wider one has more pixels of the same length.
+uniform float line_clocks = 2560.0;
 const float SUBCARRIER = 15.0;      // clocks per cycle
 const float MHZ = 53.693175;        // clocks per microsecond
 

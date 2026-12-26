@@ -16,8 +16,12 @@ extends Node3D
 
 ## Images here can be used by name from code.  Not needed for textures in materials.
 @export_dir var texture_folder := ""
-## Must match the viewport size in Project Settings > Display > Window.
-@export var screen := Vector2i(320, 240)
+## The console's picture in pixels.  Must match the viewport size in Project Settings >
+## Display > Window.  A wider one shows more at the sides: 426x240 is 16:9.
+@export var screen := Vector2i(320, 240):
+	set(v):
+		screen = v
+		_apply()
 ## Distance to the projection plane in pixels.  Larger is more zoomed in.
 ## This sets the camera's field of view, so change it here and not on the camera.
 @export_range(80, 1000) var focal_length := 208:

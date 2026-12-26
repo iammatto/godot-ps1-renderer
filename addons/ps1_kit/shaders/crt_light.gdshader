@@ -5,10 +5,11 @@ render_mode unshaded, blend_disabled;
 #include "crt_common.gdshaderinc"
 
 uniform sampler2D volts : filter_nearest, repeat_disable;
+uniform int cell_width = 4;
 
 void fragment() {
 	ivec2 size = textureSize(volts, 0);
-	const ivec2 cell = ivec2(4, 2);
+	ivec2 cell = ivec2(cell_width, 2);
 	ivec2 at = ivec2(UV * vec2(size / cell)) * cell;
 	vec3 sum = vec3(0.0);
 	for (int y = 0; y < cell.y; y++) {

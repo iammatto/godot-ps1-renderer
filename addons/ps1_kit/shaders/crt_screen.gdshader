@@ -15,6 +15,7 @@ uniform vec4 picture_rect = vec4(0.0, 0.0, 1280.0, 960.0); // in window pixels
 uniform vec2 window_size = vec2(1280.0, 960.0);
 uniform float spot = 0.45;          // width (sigma) of a faint spot, in lines
 uniform float spot_growth = 0.45;   // added at full current, in lines
+uniform int reach = 4;              // samples to add up on each side
 uniform float saturation = 0.15;    // how early blue phosphor tires
 uniform float glass_part = 0.02;
 uniform float electron_part = 0.03;
@@ -45,8 +46,11 @@ vec3 beam(vec2 uv, float lines_per_pixel) {
 	ivec2 size = textureSize(volts, 0);
 	float pitch = picture_rect.z / float(size.x) / picture_rect.w * float(size.y); // of samples, in lines
 	vec2 at = uv * vec2(size) - 0.5;
-	ivec2 first = ivec2(floor(at)) - ivec2(3, 1);
+	ivec2 first = ivec2(floor(at)) - ivec2(reach - 1, 1);
 	float base = spot * spot + lines_per_pixel * lines_per_pixel / 12.0;
+	// With under about 3 pixels to a line, gaps between fine lines would beat against the
+	// pixels, so the lines are made to merge instead.
+	float merged = 0.2 * smoothstep(0.2, 0.45, lines_per_pixel);
 	vec3 growth = spot_growth * pow(GUN_CURRENT, vec3(0.375));
 	growth *= growth;
 	// Blue tires first; red and green stay close to proportional.
@@ -60,7 +64,7 @@ vec3 beam(vec2 uv, float lines_per_pixel) {
 		}
 		float dy = float(line) - at.y;
 		vec3 sum = vec3(0.0);
-		for (int i = 0; i < 8; i++) {
+		for (int i = 0; i < reach * 2; i++) {
 			int x = first.x + i;
 			if (x < 0 || x >= size.x) {
 				continue;
@@ -70,7 +74,8 @@ vec3 beam(vec2 uv, float lines_per_pixel) {
 			// Spot diameter goes as current^(3/8), for each gun on its own.
 			vec3 variance = base + growth * pow(amount, vec3(0.75));
 			// Dividing by the area keeps the energy: a wider spot is not a brighter one.
-			sum += amount * exp(-0.5 * (dx * dx + dy * dy) / variance) / variance;
+			vec3 tall = max(variance, vec3(merged));
+			sum += amount * exp(-0.5 * (dx * dx / variance + dy * dy / tall)) / sqrt(variance * tall);
 		}
 		sum *= pitch / TAU;
 		total += sum * (1.0 + tire * white_peak) / (1.0 + tire * sum);

@@ -4,10 +4,12 @@ extends Node
 ##
 ## Add one anywhere in the scene.  It takes the finished low-resolution picture, menus
 ## included, and redraws it at the window's full size.  Nothing in the scene moves, and
-## it works with or without a PS1Stage.  Needs Stretch Mode `viewport`.
+## it works with or without a PS1Stage.  Needs Stretch Mode `viewport`, or `canvas_items`
+## to draw the scene at the window's resolution; the television gets 240 lines either way.
 ##
 ## What each setting stands for, and where the numbers come from: docs/CRT.md.
 
+enum Model { HOME, PROFESSIONAL }
 enum Cable { RGB, S_VIDEO, COMPOSITE }
 enum Mask { NONE, APERTURE_GRILLE, SLOT }
 enum White { D65, D93 }
@@ -15,6 +17,13 @@ enum White { D65, D93 }
 @export var enabled := true:
 	set(v):
 		enabled = v
+		_refresh()
+## HOME is a living-room set, adjusted by the settings below.  PROFESSIONAL is a studio
+## monitor after Sony's PVM-20M4U: a beam so fine that dark gaps show between the lines.
+## It is fixed, so the Beam and Tube groups and `curvature` do nothing.
+@export var model := Model.HOME:
+	set(v):
+		model = v
 		_refresh()
 ## How the console is plugged in.  Composite was the cable in the box: it smears color
 ## and blends the dither.  RGB is the sharpest.
@@ -65,7 +74,8 @@ enum White { D65, D93 }
 		_refresh()
 
 @export_group("Tube")
-## Diagonal in inches.  Sets the scale of the mask and the glow.
+## Diagonal in inches, for a 4:3 picture.  Sets the scale of the mask and the glow.  A
+## wider picture gets a wider tube of the same height.
 @export_range(9, 36) var tube_inches := 20.0:
 	set(v):
 		tube_inches = v
@@ -118,6 +128,8 @@ var _canvases: Array[RID] = []
 var _items: Array[RID] = []
 var _materials: Array[RID] = []
 var _sizes: Array[Vector2i] = []
+var _columns := 320               # width of the picture in pixels of 1/240 of its height
+var _oversample := 2              # samples of the beam for each of those
 var _field_time := 0.0
 var _field := 0
 
@@ -178,8 +190,8 @@ func _start() -> void:
 		push_warning("PS1: only one PS1Crt can be on at a time; %s stays off." % get_path())
 		return
 	_window = get_tree().root
-	if _window.content_scale_mode != Window.CONTENT_SCALE_MODE_VIEWPORT:
-		push_warning("PS1: PS1Crt needs Stretch Mode `viewport` in Project Settings > Display > Window (see README).")
+	if _window.content_scale_mode == Window.CONTENT_SCALE_MODE_DISABLED:
+		push_warning("PS1: PS1Crt needs Stretch Mode `viewport` or `canvas_items` in Project Settings > Display > Window (see README).")
 	_owner = self
 	var rs := RenderingServer
 	for i in PASSES.size():
@@ -231,7 +243,14 @@ func _stop() -> void:
 
 
 func _send_settings() -> void:
-	var height_mm := tube_inches * 25.4 * 0.6
+	var professional := model == Model.PROFESSIONAL
+	var spot := 0.20 if professional else spot_size
+	var growth := 0.22 if professional else spot_growth
+	var height_mm := (20.0 if professional else tube_inches) * 25.4 * 0.6
+	var width_mm := height_mm * _columns / 240.0
+	# Beam samples must be closer together than a fine spot is wide.
+	_oversample = 4 if spot < 0.3 else 2
+	var widest := sqrt(spot * spot + growth * growth * pow(1.5, 0.75)) # red at full current
 	var glass := _glass_radii()
 	var outside := 0 # taps that land beyond the edge of a 1 cm spot
 	for r in glass:
@@ -241,7 +260,7 @@ func _send_settings() -> void:
 	var taps := PackedVector4Array()
 	for i in TAPS:
 		# Evenly spread angles; the two sets are turned against each other.
-		var turn := Vector2.from_angle(i * 2.39996323) * Vector2(0.75, 1.0) # 4:3
+		var turn := Vector2.from_angle(i * 2.39996323) * Vector2(240.0 / _columns, 1.0)
 		var g := turn * glass[i] / height_mm
 		var e := turn * _electron_radius((i + 0.5) / TAPS) * ELECTRON_REACH
 		taps.append(Vector4(g.x, g.y, -e.x, -e.y))
@@ -250,10 +269,13 @@ func _send_settings() -> void:
 		"cable": cable, "field_phase": _field * 0.5,
 		"picture_is_linear": _window.use_hdr_2d,
 		"taps": taps, "glass_part": glass_part, "electron_part": electron_part,
-		"spot": spot_size, "spot_growth": spot_growth, "saturation": blue_saturation,
-		"breathing": breathing, "curvature": curvature, "corner": corner,
-		"mask_type": mask, "mask_strength": mask_strength,
-		"triads": height_mm / 0.75 / mask_pitch,
+		"line_clocks": _columns * 8.0, "cell_width": _oversample * 2,
+		"spot": spot, "spot_growth": growth, "reach": ceili(2.6 * widest * _oversample),
+		"saturation": blue_saturation, "breathing": 0.0 if professional else breathing,
+		"curvature": 0.015 if professional else curvature, "corner": corner,
+		"mask_type": Mask.APERTURE_GRILLE if professional else mask,
+		"mask_strength": 1.0 if professional else mask_strength,
+		"triads": width_mm / (0.31 if professional else mask_pitch),
 		"to_srgb": _phosphor_matrix(),
 	}
 	for m in _materials:
@@ -265,15 +287,20 @@ func _send_settings() -> void:
 func _before_draw() -> void:
 	var rs := RenderingServer
 	var root := _window.get_viewport_rid()
-	var picture := Vector2i(_window.get_texture().get_size())
+	var picture := _window.get_visible_rect().size # in the console's pixels, however finely drawn
 	var window := _window.size
 	if picture.x < 2 or picture.y < 2 or window.x < 2 or window.y < 2:
 		return
+	var lines := roundi(picture.y)
+	var columns := roundi(picture.x / picture.y * 120.0) * 2
+	if columns != _columns:
+		_columns = columns
+		_send_settings()
 	var sizes: Array[Vector2i] = [
-		Vector2i(1280, picture.y),
-		Vector2i(640, picture.y),
-		Vector2i(160, maxi(picture.y / 2, 2)),
-		Vector2i(160, maxi(picture.y / 2, 2)),
+		Vector2i(columns * 4, lines),
+		Vector2i(columns * _oversample, lines),
+		Vector2i(columns / 2, maxi(lines / 2, 2)),
+		Vector2i(columns / 2, maxi(lines / 2, 2)),
 		window,
 	]
 	for i in sizes.size():
@@ -284,6 +311,7 @@ func _before_draw() -> void:
 			rs.canvas_item_add_rect(_items[i], Rect2(Vector2.ZERO, sizes[i]), Color.WHITE)
 	# Again on each frame: resizing gives these textures new contents, and makes the
 	# window claim the screen back.
+	rs.material_set_param(_materials[SIGNAL], "lines", lines)
 	rs.material_set_param(_materials[SIGNAL], "picture", rs.viewport_get_texture(root))
 	rs.material_set_param(_materials[DECODE], "cable_signal", rs.viewport_get_texture(_viewports[SIGNAL]))
 	rs.material_set_param(_materials[LIGHT], "volts", rs.viewport_get_texture(_viewports[DECODE]))
@@ -292,7 +320,7 @@ func _before_draw() -> void:
 	rs.material_set_param(_materials[SCREEN], "light", rs.viewport_get_texture(_viewports[LIGHT]))
 	rs.material_set_param(_materials[SCREEN], "glow", rs.viewport_get_texture(_viewports[GLOW]))
 
-	var shown := Vector2(picture) * minf(float(window.x) / picture.x, float(window.y) / picture.y)
+	var shown := picture * minf(float(window.x) / picture.x, float(window.y) / picture.y)
 	var corner_at := ((Vector2(window) - shown) / 2.0).floor()
 	rs.material_set_param(_materials[SCREEN], "picture_rect", Vector4(corner_at.x, corner_at.y, shown.x, shown.y))
 	rs.material_set_param(_materials[SCREEN], "window_size", Vector2(window))
