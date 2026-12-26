@@ -1,0 +1,118 @@
+[gd_scene load_steps=24 format=3]
+
+[ext_resource type="Script" path="res://addons/ps1_kit/ps1_stage.gd" id="stage"]
+[ext_resource type="Script" path="res://fly_camera.gd" id="cam"]
+[ext_resource type="Script" path="res://figure.gd" id="fig"]
+[ext_resource type="Script" path="res://courtyard.gd" id="yard"]
+[ext_resource type="PackedScene" path="res://models/kiosk.glb" id="kiosk"]
+[ext_resource type="Texture2D" path="res://textures/sidewalk.png" id="t_ground"]
+[ext_resource type="Texture2D" path="res://textures/wood.png" id="t_wood"]
+[ext_resource type="Texture2D" path="res://textures/metal.png" id="t_metal"]
+
+[sub_resource type="StandardMaterial3D" id="m_ground"]
+albedo_texture = ExtResource("t_ground")
+texture_filter = 0
+uv1_scale = Vector3(12, 12, 1)
+
+[sub_resource type="StandardMaterial3D" id="m_wood"]
+albedo_texture = ExtResource("t_wood")
+texture_filter = 0
+uv1_scale = Vector3(3, 2, 1)
+
+[sub_resource type="StandardMaterial3D" id="m_metal"]
+albedo_texture = ExtResource("t_metal")
+texture_filter = 0
+
+[sub_resource type="StandardMaterial3D" id="m_lamp"]
+shading_mode = 0
+albedo_color = Color(1, 0.9, 0.6, 1)
+
+[sub_resource type="PlaneMesh" id="ground"]
+material = SubResource("m_ground")
+size = Vector2(24, 24)
+
+[sub_resource type="BoxMesh" id="crate"]
+material = SubResource("m_wood")
+
+[sub_resource type="CylinderMesh" id="post"]
+material = SubResource("m_metal")
+top_radius = 0.06
+bottom_radius = 0.1
+height = 3.4
+radial_segments = 5
+rings = 1
+
+[sub_resource type="BoxMesh" id="bulb"]
+material = SubResource("m_lamp")
+size = Vector3(0.3, 0.2, 0.3)
+
+[sub_resource type="Animation" id="spin"]
+length = 6.0
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {"times": PackedFloat32Array(0, 6), "transitions": PackedFloat32Array(1, 1), "update": 0, "values": [Vector3(0, 0, 0), Vector3(0, 6.28319, 0)]}
+
+[sub_resource type="AnimationLibrary" id="lib"]
+_data = {&"spin": SubResource("spin")}
+
+[node name="Example" type="Node3D"]
+
+[node name="Camera" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 1.65, 6.4)
+script = ExtResource("cam")
+
+[node name="PS1Stage" type="Node3D" parent="."]
+script = ExtResource("stage")
+texture_folder = "res://textures"
+ambient = Color(0.5, 0.5, 0.68, 1)
+fog_color = Color(0.05, 0.05, 0.12, 1)
+fog_start = 10.0
+fog_end = 40.0
+
+[node name="Ground" type="MeshInstance3D" parent="PS1Stage" groups=["ps1_ground"]]
+mesh = SubResource("ground")
+
+[node name="Courtyard" type="Node3D" parent="PS1Stage"]
+script = ExtResource("yard")
+
+[node name="Kiosk" parent="PS1Stage" instance=ExtResource("kiosk")]
+transform = Transform3D(0.906308, 0, 0.422618, 0, 1, 0, -0.422618, 0, 0.906308, -2.6, 0, -0.6)
+
+[node name="Crate" type="MeshInstance3D" parent="PS1Stage"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.4, 0.5, 1.4)
+mesh = SubResource("crate")
+
+[node name="Spin" type="AnimationPlayer" parent="PS1Stage/Crate"]
+libraries = {&"": SubResource("lib")}
+autoplay = "spin"
+
+[node name="Lamp" type="Node3D" parent="PS1Stage"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.9, 0, -0.4)
+
+[node name="Post" type="MeshInstance3D" parent="PS1Stage/Lamp"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7, 0)
+mesh = SubResource("post")
+
+[node name="Bulb" type="MeshInstance3D" parent="PS1Stage/Lamp"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5, 0)
+mesh = SubResource("bulb")
+
+[node name="Light" type="OmniLight3D" parent="PS1Stage/Lamp"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
+light_color = Color(1, 0.8, 0.5, 1)
+light_energy = 1.5
+omni_range = 10.0
+
+[node name="Figure" type="Node3D" parent="PS1Stage"]
+transform = Transform3D(-0.98, 0, 0.199, 0, 1, 0, -0.199, 0, -0.98, 1.7, 0, 2.2)
+script = ExtResource("fig")
+
+[node name="Help" type="Label" parent="."]
+offset_left = 4.0
+offset_top = 2.0
+theme_override_font_sizes/font_size = 8
+text = "WASD + MOUSE, Q/E DOWN/UP, ESC
+1 WARPING 2 WOBBLE 3 DITHER 4 SORTING 5 SPLITTING"
