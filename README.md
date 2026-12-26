@@ -12,12 +12,14 @@ It works on ordinary Godot scenes and Blender models, with no code needed.
 - [Install](#install)
 - [Use it without code](#use-it-without-code)
 - [Use it from code](#use-it-from-code)
+- [The television](#the-television)
 - [Limits](#limits) and [fixes for common problems](#if-something-looks-wrong)
 - [How it works](#how-it-works)
 - **[Guide: making PS1-style models and places](addons/ps1_kit/docs/GUIDE.md)**
 
 **Try it:** open the `example` folder in Godot and press Play. Fly with WASD and the
-mouse, and press 1 to 5 to switch each effect off and on.
+mouse, and press 1 to 5 to switch each effect off and on. Press 6 for the television and 7 to
+change its cable.
 
 If Godot says it cannot find `PS1Stage`, see
 [the example's link to the add-on](#the-examples-link-to-the-add-on).
@@ -191,6 +193,34 @@ stage.add_child(another)
 
 Each `convert_tree()` or `batch()` adds polygons that stay until the stage is
 freed, so do not rebuild a mesh every frame.
+
+## The television
+
+![Without and with the television](docs/images/crt.png)
+
+Add a **PS1Crt** node anywhere in the scene to see the game on a simulated 1990s television.
+It needs no other setup and works on menus too. It is separate from the console: the
+PlayStation's own picture stays exact, and turning `enabled` off gives it back.
+
+It is not a blur with dark lines on top. It follows the signal down the cable and the beam
+onto the phosphor:
+
+- **No dark lines.** The beam of a home set was wide enough for its lines to merge.
+- **Uneven bloom.** Each color's beam widens with its own current, red the most, and stray
+  electrons leave a haze without color.
+- **Real composite video**, built from the console's clocks. It smears color and blends the
+  dither.
+
+| Setting | Meaning |
+|---|---|
+| `cable` | `COMPOSITE` (as sold), `S_VIDEO`, or `RGB` (sharpest) |
+| `spot_size`, `spot_growth` | Beam width in the dark, and how much brightness adds. Below 0.35, `spot_size` shows dark gaps like a studio monitor |
+| `blue_saturation`, `breathing` | Blue falling behind when bright; the picture swelling on bright frames |
+| `glare`, `curvature`, `corner` | The glass. `glare` 1 is the measured amount |
+| `tube_inches`, `mask`, `mask_pitch`, `mask_strength` | The colored stripes. They only show in large windows |
+| `white` | `D65`, or the bluer `D93` of Japanese sets |
+
+Sources, estimates and what was left out: **[docs/CRT.md](addons/ps1_kit/docs/CRT.md)**.
 
 ## Limits
 

@@ -1,9 +1,11 @@
 extends Camera3D
 ## Fly about, and switch each PS1 quirk off and on with keys 1 to 5.
+## 6 switches the television off and on, and 7 changes how the console is plugged in.
 
 const SWITCHES: Array[StringName] = [&"affine_textures", &"integer_vertices", &"dither", &"polygon_sorting", &"split_near"]
 
 @onready var stage: PS1Stage = $"../PS1Stage"
+@onready var crt: PS1Crt = $"../PS1Crt"
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -18,6 +20,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.keycode >= KEY_1 and event.keycode <= KEY_5:
 			var quirk := SWITCHES[event.keycode - KEY_1]
 			stage.set(quirk, not stage.get(quirk))
+		elif event.keycode == KEY_6:
+			crt.enabled = not crt.enabled
+		elif event.keycode == KEY_7:
+			crt.cable = (crt.cable + 1) % PS1Crt.Cable.size() as PS1Crt.Cable
 
 
 func _process(delta: float) -> void:

@@ -1,9 +1,10 @@
-[gd_scene load_steps=24 format=3]
+[gd_scene load_steps=25 format=3]
 
 [ext_resource type="Script" path="res://addons/ps1_kit/ps1_stage.gd" id="stage"]
 [ext_resource type="Script" path="res://fly_camera.gd" id="cam"]
 [ext_resource type="Script" path="res://figure.gd" id="fig"]
 [ext_resource type="Script" path="res://courtyard.gd" id="yard"]
+[ext_resource type="Script" path="res://addons/ps1_kit/ps1_crt.gd" id="crt"]
 [ext_resource type="PackedScene" path="res://models/kiosk.glb" id="kiosk"]
 [ext_resource type="Texture2D" path="res://textures/sidewalk.png" id="t_ground"]
 [ext_resource type="Texture2D" path="res://textures/wood.png" id="t_wood"]
@@ -110,9 +111,13 @@ omni_range = 10.0
 transform = Transform3D(-0.98, 0, 0.199, 0, 1, 0, -0.199, 0, -0.98, 1.7, 0, 2.2)
 script = ExtResource("fig")
 
+[node name="PS1Crt" type="Node" parent="."]
+script = ExtResource("crt")
+
 [node name="Help" type="Label" parent="."]
 offset_left = 4.0
 offset_top = 2.0
 theme_override_font_sizes/font_size = 8
 text = "WASD + MOUSE, Q/E DOWN/UP, ESC
-1 WARPING 2 WOBBLE 3 DITHER 4 SORTING 5 SPLITTING"
+1 WARPING 2 WOBBLE 3 DITHER 4 SORTING 5 SPLITTING
+6 TELEVISION 7 CABLE"
