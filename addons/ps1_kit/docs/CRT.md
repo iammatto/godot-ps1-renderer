@@ -128,5 +128,24 @@ It has not been compared with a real television.
 - `curvature` bends the picture but not the mouse. Set it to 0 if you have small buttons.
 - `get_viewport().get_texture()` still returns the console's own picture. Use
   `get_image()` on the `PS1Crt` for the television's.
-- The last pass reads 32 samples for every window pixel. That has only been run on a
-  software renderer, so its speed on real graphics cards is unknown.
+
+## Speed
+
+On an M4 Pro, home set with composite cable, time added to each frame:
+
+| Window | Picture | Added |
+|---|---|---|
+| 1280x960 | 320x240 | 0.5 ms |
+| 3024x1800 | 320x240 | 1.1 ms |
+| 3024x1800 | native resolution | 1.1 ms |
+
+About 0.45 ms of that is the same at any window size. The settings make little difference.
+
+- **The beam is added up in two steps**: along each line, then across the lines. Spots on one
+  line differ in height, so each column keeps its brightness at the middle of the line and
+  one line away, and a Gaussian is drawn through the two. Compared with adding up every spot, 99.9%
+  of values are within 6 steps of 255 on a harsh test pattern, and within 4 in the example.
+- **The glow is drawn at a quarter of the picture's resolution**, which is enough because it
+  has no detail.
+- **A picture at native resolution is averaged once**, before the cable, so it costs the
+  television no more than a small one.

@@ -102,15 +102,32 @@ enum White { D65, D93 }
 		_refresh()
 
 const PASSES: Array[Shader] = [
+	preload("shaders/crt_picture.gdshader"),
 	preload("shaders/crt_signal.gdshader"),
 	preload("shaders/crt_decode.gdshader"),
 	preload("shaders/crt_light.gdshader"),
 	preload("shaders/crt_glow.gdshader"),
+	preload("shaders/crt_beam.gdshader"),
 	preload("shaders/crt_screen.gdshader"),
 ]
-enum { SIGNAL, DECODE, LIGHT, GLOW, SCREEN }
+enum { PICTURE, SIGNAL, DECODE, LIGHT, GLOW, BEAM, SCREEN }
+# Which pass reads which: [reader, name in its shader, pass it reads].
+const LINKS := [
+	[SIGNAL, "samples", PICTURE],
+	[DECODE, "cable_signal", SIGNAL],
+	[LIGHT, "current", DECODE],
+	[GLOW, "light", LIGHT],
+	[BEAM, "current", DECODE],
+	[BEAM, "light", LIGHT],
+	[SCREEN, "beam", BEAM],
+	[SCREEN, "light", LIGHT],
+	[SCREEN, "glow", GLOW],
+]
 
 const TAPS := 128
+const DECODER_TAPS := 32
+const SUBCARRIER := 15.0          # clocks of the console per cycle
+const MHZ := 53.693175            # clocks per microsecond
 const GLASS_MM := 12.0            # thickness of the faceplate
 const GLASS_INDEX := 1.52
 const GLASS_TINT := 0.55          # light that survives one straight crossing
@@ -232,7 +249,7 @@ func _start() -> void:
 			rs.viewport_set_parent_viewport(_viewports[i - 1], _viewports[i])
 		rs.viewport_set_update_mode(_viewports[i], RenderingServer.VIEWPORT_UPDATE_ALWAYS)
 		rs.viewport_set_active(_viewports[i], true)
-	rs.viewport_set_parent_viewport(_window.get_viewport_rid(), _viewports[SIGNAL])
+	rs.viewport_set_parent_viewport(_window.get_viewport_rid(), _viewports[PICTURE])
 	rs.frame_pre_draw.connect(_before_draw)
 
 
@@ -281,9 +298,12 @@ func _send_settings() -> void:
 		var e := turn * _electron_radius((i + 0.5) / TAPS) * ELECTRON_REACH
 		taps.append(Vector4(g.x, g.y, -e.x, -e.y))
 
+	var decoder := _decoder_weights()
+
 	var settings := {
 		"cable": cable, "field_phase": _field * 0.5,
 		"picture_is_linear": _window.use_hdr_2d,
+		"decoder": decoder[0], "carrier_gain": decoder[1],
 		"taps": taps, "glass_part": glass_part, "electron_part": electron_part,
 		"line_clocks": _columns * 8.0, "cell_width": _oversample * 2,
 		"spot": spot, "spot_growth": growth, "reach": ceili(2.6 * widest * _oversample),
@@ -314,9 +334,11 @@ func _before_draw() -> void:
 		_send_settings()
 	var sizes: Array[Vector2i] = [
 		Vector2i(columns * 4, lines),
+		Vector2i(columns * 4, lines),
 		Vector2i(columns * _oversample, lines),
 		Vector2i(columns / 2, maxi(lines / 2, 2)),
-		Vector2i(columns / 2, maxi(lines / 2, 2)),
+		Vector2i(maxi(columns / 4, 2), maxi(lines / 4, 2)), # smooth, so it can be small
+		Vector2i(window.x, lines * 2),
 		window,
 	]
 	for i in sizes.size():
@@ -327,23 +349,53 @@ func _before_draw() -> void:
 			rs.canvas_item_add_rect(_items[i], Rect2(Vector2.ZERO, sizes[i]), Color.WHITE)
 	# Again on each frame: resizing gives these textures new contents, and makes the
 	# window claim the screen back.
-	rs.material_set_param(_materials[SIGNAL], "lines", lines)
-	rs.material_set_param(_materials[SIGNAL], "picture", rs.viewport_get_texture(root))
-	rs.material_set_param(_materials[DECODE], "cable_signal", rs.viewport_get_texture(_viewports[SIGNAL]))
-	rs.material_set_param(_materials[LIGHT], "volts", rs.viewport_get_texture(_viewports[DECODE]))
-	rs.material_set_param(_materials[GLOW], "light", rs.viewport_get_texture(_viewports[LIGHT]))
-	rs.material_set_param(_materials[SCREEN], "volts", rs.viewport_get_texture(_viewports[DECODE]))
-	rs.material_set_param(_materials[SCREEN], "light", rs.viewport_get_texture(_viewports[LIGHT]))
-	rs.material_set_param(_materials[SCREEN], "glow", rs.viewport_get_texture(_viewports[GLOW]))
+	rs.material_set_param(_materials[PICTURE], "lines", lines)
+	rs.material_set_param(_materials[PICTURE], "picture", rs.viewport_get_texture(root))
+	for link: Array in LINKS:
+		rs.material_set_param(_materials[link[0]], link[1], rs.viewport_get_texture(_viewports[link[2]]))
 
 	var shown := picture * minf(float(window.x) / picture.x, float(window.y) / picture.y)
 	var corner_at := ((Vector2(window) - shown) / 2.0).floor()
-	rs.material_set_param(_materials[SCREEN], "picture_rect", Vector4(corner_at.x, corner_at.y, shown.x, shown.y))
-	rs.material_set_param(_materials[SCREEN], "window_size", Vector2(window))
+	for i in [BEAM, SCREEN]:
+		rs.material_set_param(_materials[i], "picture_rect", Vector4(corner_at.x, corner_at.y, shown.x, shown.y))
+		rs.material_set_param(_materials[i], "window_size", Vector2(window))
 
 	rs.viewport_set_update_mode(root, RenderingServer.VIEWPORT_UPDATE_ALWAYS)
 	rs.viewport_attach_to_screen(root, Rect2(), DisplayServer.INVALID_WINDOW_ID)
 	rs.viewport_attach_to_screen(_viewports[SCREEN], Rect2(Vector2.ZERO, window), _window.get_window_id())
+
+
+# The television's filters, as weights for the 32 cable samples around each output sample.
+# Outputs always fall at the same place between cable samples, so one set does for all.
+# Returns the weights, and how much of the subcarrier the brightness filter lets by.
+func _decoder_weights() -> Array:
+	var here := 4.0 / _oversample # clocks from the start of the line to the first output
+	var first := floorf(here / 2.0 + 0.75) - DECODER_TAPS / 2.0
+	var luma_width := _filter_width([6.0, 5.0, 4.2][cable])
+	var chroma_width := _filter_width(0.6)
+	var luma := PackedFloat64Array()
+	var chroma := PackedFloat64Array()
+	var luma_sum := 0.0
+	var chroma_sum := 0.0
+	for i in DECODER_TAPS:
+		var t := (first + i + 0.5) * 2.0 - here
+		luma.append(exp(-0.5 * t * t / (luma_width * luma_width)))
+		chroma.append(exp(-0.5 * t * t / (chroma_width * chroma_width)))
+		luma_sum += luma[i]
+		chroma_sum += chroma[i]
+	var weights := PackedVector4Array()
+	var carrier_gain := 0.0
+	for i in DECODER_TAPS:
+		var turn := TAU * ((first + i + 0.5) * 2.0 - here) / SUBCARRIER
+		var c := 2.0 * chroma[i] / chroma_sum
+		weights.append(Vector4(luma[i] / luma_sum, c * sin(turn), c * cos(turn), 0.0))
+		carrier_gain += luma[i] / luma_sum * cos(turn)
+	return [weights, carrier_gain]
+
+
+# Gaussian low-pass that is 3 dB down at `mhz`; returns its width in clocks.
+func _filter_width(mhz: float) -> float:
+	return 0.1325 / mhz * MHZ
 
 
 # How far light travels sideways, in mm, when it leaves the phosphor, reflects off the

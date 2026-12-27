@@ -5,7 +5,6 @@
 // clocks across (320 pixels x 8 clocks); a wider one has more pixels of the same length.
 uniform float line_clocks = 2560.0;
 const float SUBCARRIER = 15.0;      // clocks per cycle
-const float MHZ = 53.693175;        // clocks per microsecond
 
 const int CABLE_RGB = 0;
 const int CABLE_SVIDEO = 1;
