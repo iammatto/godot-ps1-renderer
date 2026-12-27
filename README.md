@@ -19,7 +19,8 @@ It works on ordinary Godot scenes and Blender models, with no code needed.
 
 **Try it:** open the `example` folder in Godot and press Play. Fly with WASD and the
 mouse, and press 1 to 5 to switch each effect off and on. Keys 6 to 9
-change the television, its cable, the shape of the picture and its resolution.
+change the television, its cable, the shape of the picture and its resolution, and 0 shows the
+framerate, which is not capped.
 
 If Godot says it cannot find `PS1Stage`, see
 [the example's link to the add-on](#the-examples-link-to-the-add-on).
@@ -119,6 +120,10 @@ This only concerns the example. Your own project gets a normal copy of `addons/p
 Native resolution keeps the distortions: corners still land on the 240-line grid, so shapes
 wobble as before. Turn off `integer_vertices` if you want them steady. The dither shrinks with
 the pixels until it is hard to see. Neither is something the console could do.
+
+The editor's Game tab cannot change size, so a 16:9 picture gets black bars if the project's
+window is 4:3. The example opens in its own window instead (`window/size/mode.editor_hint=2` in
+its `project.godot`). In your own project, turn off **Embed Game on Next Play** in the Game tab.
 
 Both can be changed while the game runs. See `_set_picture()` in
 [`example/fly_camera.gd`](example/fly_camera.gd).

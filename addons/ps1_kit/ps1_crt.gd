@@ -132,6 +132,8 @@ var _columns := 320               # width of the picture in pixels of 1/240 of i
 var _oversample := 2              # samples of the beam for each of those
 var _field_time := 0.0
 var _field := 0
+var _field_rate := 60.0
+var _rate_age := 1.0
 
 
 func _ready() -> void:
@@ -152,13 +154,27 @@ func _enter_tree() -> void:
 func _process(delta: float) -> void:
 	if _viewports.is_empty():
 		return
-	# The colour subcarrier turns over once per picture sent, about 60 times a second.
-	_field_time += delta * 60.0
+	# The colour subcarrier turns over once per picture sent, about 60 times a second.  It
+	# keeps step with the screen and not with the framerate, or the two halves would not
+	# cancel to the eye when the game runs faster than the screen.
+	_rate_age += delta
+	if _rate_age >= 1.0: # the window may have moved to another screen
+		_rate_age = 0.0
+		_field_rate = _find_field_rate()
+	_field_time += delta * _field_rate
 	if _field_time >= 0.75:
-		_field_time = 0.0
+		_field_time = clampf(_field_time - 1.0, -0.25, 0.25)
 		_field = 1 - _field
 		for i in [SIGNAL, DECODE]:
 			RenderingServer.material_set_param(_materials[i], "field_phase", _field * 0.5)
+
+
+# The screen's refresh rate, or the part of it nearest to 60: 72 on a 144 Hz screen.
+func _find_field_rate() -> float:
+	var refresh := DisplayServer.screen_get_refresh_rate(_window.current_screen)
+	if not is_finite(refresh) or refresh < 30.0: # some systems do not know
+		return 60.0
+	return refresh / roundf(refresh / 60.0) if refresh > 60.0 else refresh
 
 
 ## The picture as it appears in the window.  get_viewport().get_texture() still gives

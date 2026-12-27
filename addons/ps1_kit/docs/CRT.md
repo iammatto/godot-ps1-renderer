@@ -63,8 +63,9 @@ numbers and decode it again, so the faults arise by themselves:
   brightness does.
 - **The dither blends away.** A 1-pixel checkerboard is 3.36 MHz, right beside the 3.58 MHz
   subcarrier, so the filter that removes the subcarrier removes the dither too.
-- **Fine detail shimmers with false color.** The pattern reverses on every picture, so at 60
-  frames per second it averages out to the eye. A screenshot catches only one half and looks
+- **Fine detail shimmers with false color.** The pattern reverses 60 times a second, in step
+  with the screen, so it averages out to the eye. Below 60 frames per second it cannot keep up
+  and you will see it flicker. A screenshot catches only one half and looks
   worse than the game does.
 
 If the shimmer bothers you, use `S_VIDEO` or `RGB`.
