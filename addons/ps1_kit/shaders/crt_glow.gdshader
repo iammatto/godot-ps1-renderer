@@ -1,6 +1,6 @@
 shader_type canvas_item;
 render_mode unshaded, blend_disabled;
-// CRT pass 4 of 5: light that lands somewhere it was not sent.
+// CRT pass 5 of 7: light that lands somewhere it was not sent.
 
 #include "crt_common.gdshaderinc"
 
